@@ -1,0 +1,79 @@
+
+==============================================================================
+Dataset: Breast Cancer Wisconsin (Diagnostic)
+==============================================================================
+569 amostras, 30 atributos | treino=426 teste=143
+   classe  amostras  proporcao
+malignant       212      0.373
+   benign       357      0.627
+
+==============================================================================
+E1/E2 - Linha de base (overfitting) vs. GridSearchCV
+==============================================================================
+             modelo  acc_treino_baseline  acc_teste_baseline  gap_baseline  acc_treino_otimizado  cv_otimizado  acc_teste_otimizado  gap_otimizado  f1_teste_otimizado  roc_auc_teste_otimizado  combinacoes  tempo_s
+  Árvore de Decisão                  1.0              0.9231        0.0769                0.9671        0.9437                0.951         0.0161              0.9617                   0.9470          320   9.3889
+                KNN                  1.0              0.9510        0.0490                0.9695        0.9695                0.965         0.0044              0.9730                   0.9930           36   1.1175
+          SVM (RBF)                  1.0              0.6294        0.3706                0.9789        0.9742                0.979        -0.0001              0.9834                   0.9964           36   1.9475
+Regressão Logística                  1.0              0.9510        0.0490                0.9859        0.9812                0.986        -0.0001              0.9889                   0.9971           14   0.4731
+      Random Forest                  1.0              0.9580        0.0420                1.0000        0.9625                0.958         0.0420              0.9670                   0.9951           48  39.0072
+  Árvore de Decisão    {'ccp_alpha': 0.02, 'criterion': 'entropy', 'max_depth': 4, 'min_samples_leaf': 2}
+  KNN                  {'n_neighbors': 9, 'p': 2, 'weights': 'uniform'}
+  SVM (RBF)            {'C': 10.0, 'gamma': 0.001}
+  Regressão Logística  {'C': 0.1, 'penalty': 'l2'}
+  Random Forest        {'max_depth': None, 'max_features': 'sqrt', 'min_samples_leaf': 1, 'n_estimators': 100}
+
+==============================================================================
+E3 - Curvas de validação
+==============================================================================
+  dt: melhor parâmetro=3 (treino=0.9783, validação=0.9390)
+  knn: melhor parâmetro=9 (treino=0.9701, validação=0.9695)
+  svm: melhor parâmetro=0.001 (treino=0.9806, validação=0.9742)
+
+==============================================================================
+E4 - Mapa de calor C x gamma (SVM)
+==============================================================================
+param_clf__C      0.01     0.10     1.00     10.00    100.00   1000.00
+param_clf__gamma                                                      
+0.0001             0.6268   0.6268   0.7347   0.9483   0.9742   0.9695
+0.0010             0.6268   0.7065   0.9460   0.9742   0.9695   0.9719
+0.0100             0.6268   0.9483   0.9648   0.9719   0.9625   0.9602
+0.1000             0.6268   0.9436   0.9601   0.9460   0.9460   0.9460
+1.0000             0.6268   0.6268   0.6315   0.6315   0.6315   0.6315
+10.0000            0.6268   0.6268   0.6268   0.6268   0.6268   0.6268
+
+==============================================================================
+E5 - Curvas de aprendizado
+==============================================================================
+                            modelo  n_final  treino_final  validacao_final  gap_final
+Árvore sem ajuste (max_depth=None)      340        1.0000           0.9248     0.0752
+   Árvore otimizada (GridSearchCV)      340        0.9788           0.9437     0.0352
+
+==============================================================================
+E7 - GridSearchCV vs. RandomizedSearchCV
+==============================================================================
+           modelo             metodo  configuracoes     cv  acc_teste  tempo_s
+Árvore de Decisão       GridSearchCV            320 0.9437      0.951   9.3889
+Árvore de Decisão RandomizedSearchCV             20 0.9437      0.951   0.5010
+        SVM (RBF)       GridSearchCV             36 0.9742      0.979   1.9475
+        SVM (RBF) RandomizedSearchCV             20 0.9742      0.951   0.5637
+    Random Forest       GridSearchCV             48 0.9625      0.958  39.0072
+    Random Forest RandomizedSearchCV             20 0.9578      0.958  14.5169
+
+==============================================================================
+E6 - Validação cruzada aninhada (5x5)
+==============================================================================
+             modelo  best_score_nao_aninhado  cv_aninhada_media  cv_aninhada_dp  vies_otimista
+  Árvore de Decisão                   0.9403             0.9333          0.0211         0.0070
+                KNN                   0.9684             0.9719          0.0140        -0.0035
+          SVM (RBF)                   0.9807             0.9789          0.0089         0.0017
+Regressão Logística                   0.9789             0.9754          0.0187         0.0035
+      Random Forest                   0.9578             0.9613          0.0042        -0.0035
+
+==============================================================================
+Matriz de confusão no teste - melhor modelo na CV: Regressão Logística
+==============================================================================
+                pred_malignant  pred_benign
+real_malignant              52            1
+real_benign                  1           89
+
+Concluído em 381.2s. Resultados em results/

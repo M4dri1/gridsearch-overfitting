@@ -1,0 +1,333 @@
+\documentclass[11pt,a4paper]{article}
+
+% ---------------------------------------------------------------- pacotes
+\usepackage{amsmath}
+\usepackage{mathptmx}
+\usepackage[no-math]{fontspec}
+% A instalação local não tem os padrões de hifenização do português;
+% cria-se uma "língua" vazia para que o polyglossia funcione sem hifenizar.
+\makeatletter\ifdefined\l@portuges\else\newlanguage\l@portuges\fi\makeatother
+\usepackage{polyglossia}
+\setmainlanguage[variant=brazilian]{portuguese}
+\setmainfont{TeX Gyre Termes}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{multirow}
+\usepackage{float}
+\usepackage[font=small,labelfont=bf,skip=4pt]{caption}
+\usepackage{subcaption}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{setspace}
+\usepackage[hidelinks]{hyperref}
+\usepackage{etoolbox}
+% citações autor-data no padrão ABNT: (SOBRENOME, ano) e lista sem rótulos
+\makeatletter
+\def\@cite#1#2{(#1\if@tempswa , #2\fi)}
+\renewcommand\@biblabel[1]{}
+\patchcmd{\thebibliography}{\settowidth\labelwidth{\@biblabel{#1}}}{\setlength\labelwidth{0pt}\setlength\labelsep{0pt}}{}{\PackageError{artigo}{patch falhou}{}}
+\makeatother
+
+\graphicspath{{../results/figures/}}
+\setlength{\parskip}{3pt}
+\setlength{\emergencystretch}{3em}
+\setlist{itemsep=1pt,topsep=3pt}
+\onehalfspacing
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\pp}{\,p.p.}
+
+\title{\textbf{Otimização de hiperparâmetros e controle de \textit{overfitting} com GridSearchCV:\\
+um estudo comparativo no diagnóstico de câncer de mama}}
+\author{Integrante 1 \and Integrante 2 \and Integrante 3\\[2pt]
+\small Curso -- Instituição -- Disciplina\\
+\small Repositório: \url{https://github.com/<usuario>/<repositorio>}}
+\date{Novembro de 2026}
+
+\begin{document}
+\maketitle
+
+% ---------------------------------------------------------------- resumo
+\begin{abstract}
+\noindent Modelos de aprendizado de máquina com hiperparâmetros mal escolhidos tendem a memorizar o conjunto de treino e generalizar mal, fenômeno conhecido como \textit{overfitting}. Este trabalho avalia o uso do \code{GridSearchCV}, da biblioteca scikit-learn, como ferramenta para selecionar hiperparâmetros e controlar o sobreajuste. Cinco classificadores (Árvore de Decisão, KNN, SVM com kernel RBF, Regressão Logística e Random Forest) foram treinados no conjunto Breast Cancer Wisconsin (Diagnostic), partindo de configurações propensas a sobreajuste e, em seguida, otimizados por busca em grade com validação cruzada estratificada de 5 folds. Complementarmente, foram analisadas curvas de validação, curvas de aprendizado, a superfície de desempenho do SVM, a validação cruzada aninhada e a comparação com a busca aleatória (\code{RandomizedSearchCV}). A otimização reduziu a diferença entre as acurácias de treino e de teste em quatro dos cinco modelos, com destaque para o SVM (de 37,1\pp para praticamente zero), e o melhor modelo (Regressão Logística, $C=0{,}1$, penalidade L2) atingiu acurácia de 98,6\% e ROC-AUC de 0,997 no conjunto de teste. A validação cruzada aninhada indicou viés otimista pequeno no \code{best\_score\_} (no máximo 0,7\pp), e a busca aleatória alcançou o mesmo desempenho de validação da busca em grade com uma fração do custo computacional nas grades maiores.
+
+\medskip\noindent\textbf{Palavras-chave:} aprendizado de máquina; hiperparâmetros; GridSearchCV; validação cruzada; \textit{overfitting}.
+\end{abstract}
+
+% ================================================================
+\section{Introdução}
+
+Algoritmos de aprendizado supervisionado possuem dois tipos de parâmetros. Os parâmetros do modelo, como os coeficientes de uma regressão ou os limiares de uma árvore, são estimados a partir dos dados durante o treinamento. Já os \textbf{hiperparâmetros}, como a profundidade máxima de uma árvore, o número de vizinhos do KNN ou a constante de regularização de um SVM, são definidos antes do treinamento e controlam a capacidade do modelo, isto é, o quão complexas são as funções que ele consegue representar \cite[cap.~7]{hastie2009}.
+
+A escolha dos hiperparâmetros tem impacto direto na capacidade de generalização. Um modelo com capacidade excessiva ajusta-se a ruídos e particularidades da amostra de treino e apresenta desempenho muito superior no treino do que em dados novos: é o \textit{overfitting} (sobreajuste). No extremo oposto, um modelo com capacidade insuficiente não captura a estrutura do problema e erra tanto no treino quanto no teste: é o \textit{underfitting} (subajuste) \cite{goodfellow2016}. Ajustar hiperparâmetros é, portanto, encontrar um ponto de equilíbrio entre esses dois regimes.
+
+Na prática, esse ajuste costuma ser feito de forma empírica: testam-se várias configurações e escolhe-se a de melhor desempenho em dados não usados no treinamento. O \code{GridSearchCV}, do scikit-learn \cite{pedregosa2011}, automatiza esse processo combinando uma busca exaustiva sobre uma grade de valores com validação cruzada. Contudo, o próprio processo de seleção pode introduzir otimismo na estimativa de desempenho, já que a configuração vencedora é escolhida justamente por ter ido bem nos dados de validação (CAWLEY; TALBOT, 2010; VARMA; SIMON, 2006).
+
+O objetivo deste trabalho é investigar empiricamente o uso do \code{GridSearchCV} para controlar o \textit{overfitting}, respondendo às seguintes questões:
+\begin{enumerate}[label=(\roman*)]
+  \item Em que medida a otimização por busca em grade reduz a diferença entre o desempenho de treino e de teste?
+  \item Como hiperparâmetros individuais conduzem o modelo do subajuste ao sobreajuste?
+  \item O \code{best\_score\_} reportado pela busca é uma estimativa confiável do desempenho futuro?
+  \item A busca aleatória é uma alternativa viável à busca exaustiva?
+\end{enumerate}
+
+O restante do artigo está organizado da seguinte forma: a Seção~\ref{sec:fund} apresenta a fundamentação teórica; a Seção~\ref{sec:met} descreve o conjunto de dados, os modelos e o protocolo experimental; a Seção~\ref{sec:res} apresenta e discute os resultados; e a Seção~\ref{sec:conc} traz as conclusões.
+
+% ================================================================
+\section{Fundamentação teórica}\label{sec:fund}
+
+\subsection{Viés, variância e capacidade}
+
+Para um problema de regressão com perda quadrática, o erro esperado de um preditor $\hat f$ em um ponto $x$ pode ser decomposto em três termos \cite{hastie2009}:
+\begin{equation}
+\mathrm{E}\big[(y-\hat f(x))^2\big] = \underbrace{\big(\mathrm{E}[\hat f(x)]-f(x)\big)^2}_{\text{viés}^2} + \underbrace{\mathrm{Var}\big[\hat f(x)\big]}_{\text{variância}} + \underbrace{\sigma^2}_{\text{ruído}}.
+\end{equation}
+Modelos simples têm viés alto e variância baixa; modelos muito flexíveis têm viés baixo e variância alta, pois mudam bastante quando treinados em amostras diferentes. Embora a decomposição exata dependa da função de perda, a intuição vale também para classificação: os hiperparâmetros que aumentam a capacidade (maior profundidade da árvore, menor $k$ no KNN, maior $\gamma$ ou maior $C$ no SVM, menor regularização na regressão logística) reduzem o viés e aumentam a variância. O \textit{overfitting} aparece quando a variância passa a dominar o erro.
+
+Um indicador simples e usado neste trabalho é a \textbf{lacuna de generalização} (\textit{gap}), definida como a diferença entre a acurácia no treino e a acurácia no teste. Um gap alto sinaliza memorização; um gap próximo de zero, com bom desempenho, sinaliza generalização adequada. O gap, porém, não deve ser usado isoladamente: um modelo pode ter gap alto e, ainda assim, o melhor desempenho em dados novos, como se verá no caso do Random Forest.
+
+\subsection{Validação cruzada}
+
+Na validação cruzada $k$-fold, o conjunto de treino $D$ é dividido em $k$ partes disjuntas $D_1,\dots,D_k$. Para cada $i$, o modelo é treinado em $D\setminus D_i$ e avaliado em $D_i$; a estimativa final é a média dos $k$ resultados:
+\begin{equation}
+\widehat{\mathrm{CV}}(\lambda) = \frac{1}{k}\sum_{i=1}^{k} \mathcal{M}\big(h_{\lambda}^{(-i)}, D_i\big),
+\end{equation}
+em que $h_\lambda^{(-i)}$ é o modelo treinado com hiperparâmetros $\lambda$ sem o fold $i$ e $\mathcal{M}$ é a métrica de interesse. Na versão estratificada, cada fold preserva a proporção das classes, o que reduz a variância da estimativa em problemas desbalanceados \cite{kohavi1995}.
+
+\subsection{Busca em grade (GridSearchCV)}
+
+Dado um espaço de hiperparâmetros discretizado $\Lambda = \Lambda_1\times\dots\times\Lambda_p$, a busca em grade avalia todas as combinações e seleciona
+\begin{equation}
+\lambda^{*} = \arg\max_{\lambda\in\Lambda} \widehat{\mathrm{CV}}(\lambda).
+\end{equation}
+No scikit-learn, o \code{GridSearchCV} implementa esse procedimento e, com \code{refit=True}, retreina o modelo com $\lambda^*$ em todo o conjunto de treino. O custo cresce de forma multiplicativa: são $k\cdot|\Lambda|$ ajustes, mais um ajuste final. Uma grade com quatro hiperparâmetros de cinco valores cada, avaliada com 5 folds, já exige mais de três mil treinamentos.
+
+Um cuidado essencial é evitar o \textbf{vazamento de dados}: etapas de pré-processamento que aprendem com os dados (como a padronização) devem ser ajustadas apenas nos folds de treino de cada iteração. Isso se resolve encapsulando pré-processamento e modelo em um \code{Pipeline}, que é tratado como um único estimador pela busca \cite{pedregosa2011}.
+
+\subsection{Busca aleatória}
+
+Bergstra e Bengio (2012) mostraram que, quando apenas alguns hiperparâmetros influenciam de fato o desempenho, amostrar configurações aleatoriamente é mais eficiente do que percorrer uma grade, pois cada amostra testa um valor novo de cada hiperparâmetro. O \code{RandomizedSearchCV} implementa essa estratégia com um orçamento fixo de \code{n\_iter} configurações, sorteadas de listas ou de distribuições contínuas, como a log-uniforme.
+
+\subsection{Viés de seleção e validação cruzada aninhada}
+
+O valor $\widehat{\mathrm{CV}}(\lambda^*)$ (atributo \code{best\_score\_}) é o máximo de várias estimativas ruidosas e, por isso, tende a superestimar o desempenho real: parte da vantagem da configuração vencedora pode ser sorte nos folds de validação. Esse efeito, chamado de \textit{overfitting} na seleção de modelos, cresce com o número de configurações testadas e diminui com o tamanho da amostra \cite{cawley2010}. A \textbf{validação cruzada aninhada} corrige o problema separando os dois papéis: um laço interno escolhe os hiperparâmetros e um laço externo, com dados nunca vistos pelo laço interno, estima o desempenho do procedimento completo \cite{varma2006}.
+
+% ================================================================
+\section{Metodologia}\label{sec:met}
+
+\subsection{Conjunto de dados}
+
+Foi utilizado o \textit{Breast Cancer Wisconsin (Diagnostic)} (WOLBERG et al., 1995; STREET; WOLBERG; MANGASARIAN, 1993), disponível no repositório UCI e incluído no scikit-learn. O conjunto contém 569 amostras de massas mamárias, cada uma descrita por 30 atributos numéricos calculados a partir de imagens digitalizadas de punção aspirativa por agulha fina (média, erro-padrão e pior valor de dez características dos núcleos celulares, como raio, textura, perímetro e concavidade). Há 212 casos malignos (37,3\%) e 357 benignos (62,7\%), sem valores ausentes. A escolha se justifica por ser um problema real, de interpretação clara, com atributos em escalas muito diferentes (o que exige padronização) e com tamanho que permite executar todos os experimentos, incluindo a validação cruzada aninhada, em poucos minutos.
+
+\subsection{Protocolo experimental}
+
+Os dados foram divididos de forma estratificada em 75\% para treino (426 amostras) e 25\% para teste (143 amostras), com semente fixa igual a 42. O conjunto de teste foi usado uma única vez por modelo, na avaliação final; toda a seleção de hiperparâmetros ocorreu somente no conjunto de treino. Cada modelo foi encapsulado em um \code{Pipeline} composto por \code{StandardScaler} seguido do classificador. A busca utilizou \code{StratifiedKFold} com 5 folds embaralhados, acurácia como métrica de seleção, \code{refit=True} e \code{return\_train\_score=True}. No teste, foram calculados acurácia, F1 (classe benigna como positiva, padrão do scikit-learn) e área sob a curva ROC (ROC-AUC), além do gap treino-teste.
+
+\subsection{Modelos e espaços de busca}
+
+Para tornar o efeito da otimização visível, cada modelo foi primeiro treinado em uma \textbf{linha de base} deliberadamente propensa ao sobreajuste e, depois, otimizado com o \code{GridSearchCV}. A Tabela~\ref{tab:grades} resume as configurações.
+
+\begin{table}[!htb]
+\centering
+\caption{Linhas de base e grades de hiperparâmetros avaliadas.}\label{tab:grades}
+\small
+\begin{tabularx}{\linewidth}{@{}>{\raggedright}p{2.9cm}>{\raggedright}p{3.3cm}>{\raggedright\arraybackslash}X r@{}}
+\toprule
+Modelo & Linha de base & Grade do GridSearchCV & Comb. \\
+\midrule
+Árvore de Decisão & sem limite de profundidade & \code{max\_depth}: 2, 3, 4, 5, 6, 8, 10, None\newline \code{min\_samples\_leaf}: 1, 2, 5, 10, 20\newline \code{criterion}: gini, entropy\newline \code{ccp\_alpha}: 0; 0,005; 0,01; 0,02 & 320 \\
+\addlinespace
+KNN & $k=1$ & \code{n\_neighbors}: 1, 3, 5, 7, 9, 11, 15, 21, 31\newline \code{weights}: uniform, distance\newline \code{p}: 1, 2 & 36 \\
+\addlinespace
+SVM (RBF) & $C=1000$, $\gamma=10$ & \code{C}: $10^{-2}, 10^{-1}, \dots, 10^{3}$\newline \code{gamma}: $10^{-4}, 10^{-3}, \dots, 10^{1}$ & 36 \\
+\addlinespace
+Regressão Logística & $C=10^4$ (regularização quase nula) & \code{C}: $10^{-3}, 10^{-2}, \dots, 10^{3}$\newline \code{penalty}: L1, L2 & 14 \\
+\addlinespace
+Random Forest & configuração padrão (árvores completas) & \code{n\_estimators}: 100, 300\newline \code{max\_depth}: 3, 5, 8, None\newline \code{min\_samples\_leaf}: 1, 3, 5\newline \code{max\_features}: sqrt, 0,5 & 48 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Experimentos}
+
+Foram conduzidos sete experimentos, todos implementados em Python 3 com scikit-learn, NumPy, pandas, SciPy e Matplotlib:
+\begin{itemize}
+  \item \textbf{E1/E2 -- Linha de base \textit{vs.} GridSearchCV}: comparação de acurácia de treino, de teste e do gap antes e depois da otimização.
+  \item \textbf{E3 -- Curvas de validação}: variação de um único hiperparâmetro (profundidade da árvore, $k$ do KNN e $\gamma$ do SVM com $C=10$), registrando as acurácias de treino e de validação.
+  \item \textbf{E4 -- Superfície de busca}: mapa de calor da acurácia média de validação na grade $C\times\gamma$ do SVM.
+  \item \textbf{E5 -- Curvas de aprendizado}: desempenho da árvore sem restrição e da árvore otimizada em função do número de amostras de treino.
+  \item \textbf{E6 -- Validação cruzada aninhada}: laço externo com 5 folds e laço interno (\code{GridSearchCV}) com 5 folds, executados no conjunto completo; o resultado é comparado ao \code{best\_score\_} obtido pela busca não aninhada nos mesmos dados.
+  \item \textbf{E7 -- Busca em grade \textit{vs.} aleatória}: \code{RandomizedSearchCV} com 20 configurações, amostradas de distribuições equivalentes às grades (log-uniforme para $C$ e $\gamma$), para Árvore, SVM e Random Forest.
+\end{itemize}
+Os experimentos foram executados em uma máquina com 2 núcleos de CPU; a execução completa levou cerca de 6 minutos. O código, as tabelas e as figuras estão disponíveis no repositório do projeto.
+
+% ================================================================
+\section{Resultados e discussão}\label{sec:res}
+
+\subsection{Efeito do GridSearchCV sobre o sobreajuste}
+
+A Tabela~\ref{tab:main} e a Figura~\ref{fig:gap} apresentam os resultados principais. Todas as linhas de base atingiram 100\% de acurácia no treino, mas com desempenho inferior no teste, o que caracteriza memorização.
+
+\begin{table}[!htb]
+\centering
+\caption{Desempenho das linhas de base e dos modelos otimizados (acurácia no treino, na validação cruzada e no teste; gap em pontos percentuais).}\label{tab:main}
+\small
+\begin{tabular}{@{}lccc ccccc@{}}
+\toprule
+& \multicolumn{3}{c}{Linha de base} & \multicolumn{5}{c}{Otimizado (GridSearchCV)} \\
+\cmidrule(lr){2-4}\cmidrule(l){5-9}
+Modelo & Treino & Teste & Gap & Treino & CV & Teste & Gap & ROC-AUC \\
+\midrule
+Árvore de Decisão   & 1,000 & 0,923 & 7,7  & 0,967 & 0,944 & 0,951 & 1,6 & 0,947 \\
+KNN                 & 1,000 & 0,951 & 4,9  & 0,970 & 0,970 & 0,965 & 0,4 & 0,993 \\
+SVM (RBF)           & 1,000 & 0,629 & 37,1 & 0,979 & 0,974 & 0,979 & 0,0 & 0,996 \\
+Regressão Logística & 1,000 & 0,951 & 4,9  & 0,986 & \textbf{0,981} & \textbf{0,986} & 0,0 & \textbf{0,997} \\
+Random Forest       & 1,000 & 0,958 & 4,2  & 1,000 & 0,963 & 0,958 & 4,2 & 0,995 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.82\linewidth]{01_baseline_vs_otimizado.png}
+\caption{Lacuna de generalização (acurácia de treino menos acurácia de teste) antes e depois da otimização.}\label{fig:gap}
+\end{figure}
+
+O caso mais extremo é o SVM com $\gamma=10$: a função de base radial fica tão estreita que cada amostra de treino forma uma região isolada. O modelo acerta todo o treino, mas, para pontos novos (distantes de todos os vetores de suporte), a função de decisão se reduz praticamente ao termo constante, e o classificador passa a prever a classe majoritária. A acurácia de teste de 62,9\% coincide com a proporção de casos benignos. Com $C=10$ e $\gamma=0{,}001$, escolhidos pela busca, o gap desapareceu e a acurácia de teste subiu para 97,9\%.
+
+Na Árvore de Decisão, a busca combinou três mecanismos de regularização (profundidade máxima 4, mínimo de 2 amostras por folha e poda por custo-complexidade com $\alpha=0{,}02$), reduzindo o gap de 7,7 para 1,6\pp e elevando a acurácia de teste de 92,3\% para 95,1\%. No KNN, a passagem de $k=1$ para $k=9$ suavizou a fronteira de decisão e reduziu o gap para 0,4\pp. Na Regressão Logística, a regularização mais forte ($C=0{,}1$, L2) produziu o melhor modelo do estudo, com 98,6\% de acurácia, F1 de 0,989 e ROC-AUC de 0,997. No teste, esse modelo errou apenas 2 das 143 amostras: um tumor maligno classificado como benigno e um benigno classificado como maligno. Em um contexto clínico, o primeiro tipo de erro (falso negativo para malignidade) é o mais grave, o que sugere, em trabalhos futuros, otimizar uma métrica como a sensibilidade para a classe maligna em vez da acurácia.
+
+O Random Forest foi a exceção: a busca manteve a configuração padrão, e o gap de 4,2\pp permaneceu. Isso não indica falha do método. Cada árvore da floresta é treinada em uma amostra \textit{bootstrap} com subconjuntos aleatórios de atributos, e a média de muitas árvores descorrelacionadas reduz a variância do conjunto \cite{breiman2001}. Assim, a floresta pode ter acurácia de treino de 100\% sem perder capacidade de generalização: restringir a profundidade reduziu o desempenho de validação nesse caso. O resultado reforça que o critério de seleção deve ser o desempenho em validação, e não a minimização do gap por si só.
+
+\subsection{Curvas de validação: do subajuste ao sobreajuste}
+
+A Figura~\ref{fig:vc} mostra como um único hiperparâmetro desloca o modelo entre os dois regimes. Na árvore, a acurácia de treino cresce monotonicamente com a profundidade e chega a 100\% a partir de \code{max\_depth}$=8$, enquanto a acurácia de validação atinge o pico em \code{max\_depth}$=3$ (93,9\%) e depois cai e se estabiliza em 92,5\%. No KNN, o comportamento é inverso, porque a capacidade diminui com $k$: $k=1$ memoriza o treino e valida 93,7\%; o máximo ocorre em $k=9$ (97,0\%); para $k=101$ o modelo já subajusta, com treino (91,7\%) e validação (92,0\%) baixos e próximos. No SVM, valores muito pequenos de $\gamma$ produzem fronteiras excessivamente suaves; o melhor valor foi $\gamma=0{,}001$ (97,4\%), e para $\gamma\geq1$ a validação colapsa para cerca de 63\%, enquanto o treino permanece em 100\%.
+
+\begin{figure}[!htb]
+\centering
+\begin{subfigure}{0.48\linewidth}\includegraphics[width=\linewidth]{03_curva_validacao_arvore.png}\caption{Árvore de Decisão}\end{subfigure}\hfill
+\begin{subfigure}{0.48\linewidth}\includegraphics[width=\linewidth]{04_curva_validacao_knn.png}\caption{KNN}\end{subfigure}\\[4pt]
+\begin{subfigure}{0.48\linewidth}\includegraphics[width=\linewidth]{05_curva_validacao_svm.png}\caption{SVM (RBF)}\end{subfigure}
+\caption{Curvas de validação (média $\pm$ desvio-padrão em 5 folds). A linha tracejada marca o valor de maior acurácia de validação.}\label{fig:vc}
+\end{figure}
+
+\subsection{Superfície de busca do SVM}
+
+O mapa de calor da Figura~\ref{fig:heat} revela que a região de bom desempenho forma uma faixa diagonal: valores maiores de $C$ (menos regularização) exigem valores menores de $\gamma$ (fronteiras mais suaves) para manter a generalização. Os cantos da grade correspondem a falhas por subajuste ($C$ muito pequeno) ou por sobreajuste ($\gamma$ grande), com acurácia próxima à da classe majoritária. A acurácia máxima (0,974) aparece empatada em duas combinações; nesses casos, o \code{GridSearchCV} retorna a primeira na ordem da grade. Esse comportamento ilustra a utilidade de grades em escala logarítmica para hiperparâmetros contínuos e mostra que, em geral, existe uma região de configurações equivalentes, e não um único ponto ótimo.
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.62\linewidth]{02_heatmap_svm.png}
+\caption{Acurácia média de validação na grade $C\times\gamma$ do SVM. O retângulo indica a combinação escolhida ($C=10$, $\gamma=0{,}001$).}\label{fig:heat}
+\end{figure}
+
+\subsection{Curvas de aprendizado}
+
+A Figura~\ref{fig:lc} compara as curvas de aprendizado da árvore sem restrição e da árvore otimizada. A primeira mantém 100\% de acurácia de treino em qualquer tamanho de amostra, sinal claro de memorização, e termina com gap de 7,5\pp. A árvore otimizada reduz o gap para 3,5\pp e atinge validação maior com o conjunto completo (94,4\% contra 92,5\%). Em ambos os casos a validação ainda tende a crescer com mais dados, o que sugere que coletar mais amostras também ajudaria a reduzir a variância.
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.9\linewidth]{06_curvas_aprendizado.png}
+\caption{Curvas de aprendizado da Árvore de Decisão sem ajuste e otimizada.}\label{fig:lc}
+\end{figure}
+
+\subsection{Viés de seleção: validação cruzada aninhada}
+
+A Tabela~\ref{tab:nested} compara o \code{best\_score\_} com a estimativa da validação cruzada aninhada. O viés otimista foi pequeno em todos os modelos, entre $-0{,}35$ e $+0{,}70$\pp, sempre inferior a um desvio-padrão entre folds externos. Os valores negativos indicam que, neste conjunto de dados, a diferença está dentro do ruído amostral. O maior viés positivo ocorreu na Árvore de Decisão, justamente o modelo com a maior grade (320 combinações), o que é coerente com a observação de Cawley e Talbot (2010) de que o otimismo cresce com o número de configurações avaliadas. Mais do que corrigir o valor médio, a validação aninhada evidencia a variabilidade da estimativa: na Regressão Logística, por exemplo, o desvio-padrão entre folds externos foi de 1,9\pp, o que relativiza diferenças pequenas entre modelos.
+
+\begin{table}[!htb]
+\centering
+\caption{Estimativa não aninhada (\code{best\_score\_}) \textit{vs.} validação cruzada aninhada (5$\times$5).}\label{tab:nested}
+\small
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Modelo & \code{best\_score\_} & CV aninhada (média $\pm$ dp) & Viés otimista (p.p.) \\
+\midrule
+Árvore de Decisão   & 0,940 & 0,933 $\pm$ 0,021 & $+0{,}70$ \\
+KNN                 & 0,968 & 0,972 $\pm$ 0,014 & $-0{,}35$ \\
+SVM (RBF)           & 0,981 & 0,979 $\pm$ 0,009 & $+0{,}17$ \\
+Regressão Logística & 0,979 & 0,975 $\pm$ 0,019 & $+0{,}35$ \\
+Random Forest       & 0,958 & 0,961 $\pm$ 0,004 & $-0{,}35$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{GridSearchCV \textit{vs.} RandomizedSearchCV}
+
+A Tabela~\ref{tab:rand} mostra que, com apenas 20 configurações, a busca aleatória atingiu a mesma acurácia de validação da busca em grade na Árvore de Decisão, com 6\% das avaliações e tempo cerca de 19 vezes menor, o que confirma a vantagem apontada por Bergstra e Bengio (2012) em espaços maiores. No Random Forest, o resultado de validação foi ligeiramente inferior, mas a acurácia de teste foi idêntica, com redução de aproximadamente 63\% no tempo.
+
+O caso do SVM é instrutivo: ambas as buscas obtiveram a mesma acurácia de validação (0,974), mas configurações diferentes, que se distanciaram no teste (0,979 \textit{vs.} 0,951). A diferença corresponde a apenas 4 das 143 amostras de teste e decorre de empates na validação. O episódio mostra que pequenas diferenças no conjunto de teste não devem ser superinterpretadas e reforça a importância de estimativas com intervalo de variação, como as da validação aninhada.
+
+\begin{table}[!htb]
+\centering
+\caption{Comparação entre busca em grade e busca aleatória (\code{n\_iter}$=20$). Tempos medidos em CPU de 2 núcleos.}\label{tab:rand}
+\small
+\begin{tabular}{@{}llcccc@{}}
+\toprule
+Modelo & Método & Configurações & CV & Teste & Tempo (s) \\
+\midrule
+\multirow{2}{*}{Árvore de Decisão} & Grid & 320 & 0,944 & 0,951 & 9,4 \\
+ & Random & 20 & 0,944 & 0,951 & 0,5 \\
+\midrule
+\multirow{2}{*}{SVM (RBF)} & Grid & 36 & 0,974 & 0,979 & 1,9 \\
+ & Random & 20 & 0,974 & 0,951 & 0,6 \\
+\midrule
+\multirow{2}{*}{Random Forest} & Grid & 48 & 0,963 & 0,958 & 39,0 \\
+ & Random & 20 & 0,958 & 0,958 & 14,5 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Limitações}
+
+Os resultados se referem a um único conjunto de dados, relativamente pequeno e bem comportado; em problemas com mais ruído ou com grades maiores, o viés de seleção tende a ser mais relevante. A divisão treino/teste foi feita com uma única semente, de modo que as acurácias de teste carregam variância considerável (cada amostra equivale a 0,7\pp). A acurácia foi usada como métrica de seleção, embora, em diagnóstico médico, métricas sensíveis ao custo dos falsos negativos sejam mais adequadas. Por fim, os tempos de execução dependem do hardware e devem ser lidos de forma relativa.
+
+% ================================================================
+\section{Conclusão}\label{sec:conc}
+
+Este trabalho mostrou, de forma quantitativa, que o \code{GridSearchCV} combinado com validação cruzada estratificada é uma ferramenta eficaz para controlar o \textit{overfitting}. Em quatro dos cinco classificadores, a otimização reduziu substancialmente a lacuna entre treino e teste e melhorou o desempenho em dados não vistos; o caso mais expressivo foi o SVM, que passou de um modelo degenerado (62,9\%) para 97,9\% de acurácia. O melhor modelo, a Regressão Logística regularizada, alcançou 98,6\% de acurácia e ROC-AUC de 0,997 no conjunto de teste.
+
+As análises complementares levaram a quatro recomendações práticas: (i) incluir o pré-processamento em um \code{Pipeline} para evitar vazamento de dados; (ii) usar curvas de validação e grades em escala logarítmica para definir faixas de busca sensatas; (iii) escolher modelos pelo desempenho de validação, e não pela minimização do gap, como ilustrou o Random Forest; e (iv) reportar o desempenho com validação cruzada aninhada, que neste estudo mostrou viés pequeno no \code{best\_score\_}, mas expôs uma variabilidade de até 2,1\pp entre folds. Para espaços de busca grandes, o \code{RandomizedSearchCV} ofereceu o mesmo desempenho com custo muito menor.
+
+Como trabalhos futuros, sugere-se repetir o estudo em conjuntos maiores e mais ruidosos, otimizar métricas sensíveis ao custo dos erros (como a sensibilidade para a classe maligna) e comparar a busca em grade com métodos de otimização bayesiana e com \textit{successive halving} (\code{HalvingGridSearchCV}).
+
+% ================================================================
+\renewcommand{\refname}{Referências}
+\begin{thebibliography}{99}
+\setlength{\itemsep}{2pt}
+\small
+
+\bibitem[BERGSTRA; BENGIO, 2012]{bergstra2012}
+BERGSTRA, J.; BENGIO, Y. Random search for hyper-parameter optimization. \textbf{Journal of Machine Learning Research}, v. 13, p. 281-305, 2012.
+
+\bibitem[BREIMAN, 2001]{breiman2001}
+BREIMAN, L. Random forests. \textbf{Machine Learning}, v. 45, n. 1, p. 5-32, 2001.
+
+\bibitem[CAWLEY; TALBOT, 2010]{cawley2010}
+CAWLEY, G. C.; TALBOT, N. L. C. On over-fitting in model selection and subsequent selection bias in performance evaluation. \textbf{Journal of Machine Learning Research}, v. 11, p. 2079-2107, 2010.
+
+\bibitem[GOODFELLOW; BENGIO; COURVILLE, 2016]{goodfellow2016}
+GOODFELLOW, I.; BENGIO, Y.; COURVILLE, A. \textbf{Deep learning}. Cambridge: MIT Press, 2016.
+
+\bibitem[HASTIE; TIBSHIRANI; FRIEDMAN, 2009]{hastie2009}
+HASTIE, T.; TIBSHIRANI, R.; FRIEDMAN, J. \textbf{The elements of statistical learning}: data mining, inference, and prediction. 2. ed. New York: Springer, 2009.
+
+\bibitem[KOHAVI, 1995]{kohavi1995}
+KOHAVI, R. A study of cross-validation and bootstrap for accuracy estimation and model selection. In: INTERNATIONAL JOINT CONFERENCE ON ARTIFICIAL INTELLIGENCE, 14., 1995, Montreal. \textbf{Proceedings} [...]. San Francisco: Morgan Kaufmann, 1995. p. 1137-1145.
+
+\bibitem[PEDREGOSA et al., 2011]{pedregosa2011}
+PEDREGOSA, F. et al. Scikit-learn: machine learning in Python. \textbf{Journal of Machine Learning Research}, v. 12, p. 2825-2830, 2011.
+
+\bibitem[STREET; WOLBERG; MANGASARIAN, 1993]{street1993}
+STREET, W. N.; WOLBERG, W. H.; MANGASARIAN, O. L. Nuclear feature extraction for breast tumor diagnosis. In: IS\&T/SPIE INTERNATIONAL SYMPOSIUM ON ELECTRONIC IMAGING: SCIENCE AND TECHNOLOGY, 1993, San Jose. \textbf{Proceedings} [...]. Bellingham: SPIE, 1993. v. 1905, p. 861-870.
+
+\bibitem[VARMA; SIMON, 2006]{varma2006}
+VARMA, S.; SIMON, R. Bias in error estimation when using cross-validation for model selection. \textbf{BMC Bioinformatics}, v. 7, n. 91, 2006.
+
+\bibitem[WOLBERG et al., 1995]{wolberg1995}
+WOLBERG, W. et al. \textbf{Breast Cancer Wisconsin (Diagnostic)}. UCI Machine Learning Repository, 1995. DOI: 10.24432/C5DW2B.
+
+\end{thebibliography}
+\end{document}

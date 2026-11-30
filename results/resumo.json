@@ -1,0 +1,245 @@
+{
+  "dataset": {
+    "amostras": 569,
+    "atributos": 30,
+    "treino": 426,
+    "teste": 143
+  },
+  "melhor_modelo_cv": "Regressão Logística",
+  "matriz_confusao": [
+    [
+      52,
+      1
+    ],
+    [
+      1,
+      89
+    ]
+  ],
+  "baseline_vs_grid": [
+    {
+      "modelo": "Árvore de Decisão",
+      "acc_treino_baseline": 1.0,
+      "cv_baseline": 0.92484268125855,
+      "acc_teste_baseline": 0.9230769230769231,
+      "gap_baseline": 0.07692307692307687,
+      "acc_treino_otimizado": 0.9671361502347418,
+      "cv_otimizado": 0.9436662106703146,
+      "cv_otimizado_dp": 0.015589410255793914,
+      "acc_teste_otimizado": 0.951048951048951,
+      "gap_otimizado": 0.016087199185790713,
+      "f1_teste_otimizado": 0.9617486338797814,
+      "roc_auc_teste_otimizado": 0.9469601677148847,
+      "f1_teste_baseline": 0.9378531073446328,
+      "roc_auc_teste_baseline": 0.9233752620545074,
+      "combinacoes": 320,
+      "ajustes_totais": 1601,
+      "tempo_s": 9.38888306900003,
+      "melhores_params": {
+        "ccp_alpha": 0.02,
+        "criterion": "entropy",
+        "max_depth": 4,
+        "min_samples_leaf": 2
+      }
+    },
+    {
+      "modelo": "KNN",
+      "acc_treino_baseline": 1.0,
+      "cv_baseline": 0.9366621067031465,
+      "acc_teste_baseline": 0.951048951048951,
+      "gap_baseline": 0.04895104895104896,
+      "acc_treino_otimizado": 0.9694835680751174,
+      "cv_otimizado": 0.9694938440492477,
+      "cv_otimizado_dp": 0.009372072955667533,
+      "acc_teste_otimizado": 0.965034965034965,
+      "gap_otimizado": 0.004448603040152377,
+      "f1_teste_otimizado": 0.972972972972973,
+      "roc_auc_teste_otimizado": 0.9929769392033543,
+      "f1_teste_baseline": 0.9608938547486033,
+      "roc_auc_teste_baseline": 0.949475890985325,
+      "combinacoes": 36,
+      "ajustes_totais": 181,
+      "tempo_s": 1.117482443999961,
+      "melhores_params": {
+        "n_neighbors": 9,
+        "p": 2,
+        "weights": "uniform"
+      }
+    },
+    {
+      "modelo": "SVM (RBF)",
+      "acc_treino_baseline": 1.0,
+      "cv_baseline": 0.6267578659370725,
+      "acc_teste_baseline": 0.6293706293706294,
+      "gap_baseline": 0.3706293706293706,
+      "acc_treino_otimizado": 0.9788732394366197,
+      "cv_otimizado": 0.9741997264021889,
+      "cv_otimizado_dp": 0.008717257347326967,
+      "acc_teste_otimizado": 0.9790209790209791,
+      "gap_otimizado": -0.00014773958435931878,
+      "f1_teste_otimizado": 0.9834254143646409,
+      "roc_auc_teste_otimizado": 0.9964360587002097,
+      "f1_teste_baseline": 0.7725321888412017,
+      "roc_auc_teste_baseline": 0.7635220125786163,
+      "combinacoes": 36,
+      "ajustes_totais": 181,
+      "tempo_s": 1.9475136590000375,
+      "melhores_params": {
+        "C": 10.0,
+        "gamma": 0.001
+      }
+    },
+    {
+      "modelo": "Regressão Logística",
+      "acc_treino_baseline": 1.0,
+      "cv_baseline": 0.955403556771546,
+      "acc_teste_baseline": 0.951048951048951,
+      "gap_baseline": 0.04895104895104896,
+      "acc_treino_otimizado": 0.9859154929577465,
+      "cv_otimizado": 0.9812038303693571,
+      "cv_otimizado_dp": 0.012013903888502535,
+      "acc_teste_otimizado": 0.986013986013986,
+      "gap_otimizado": -9.849305623954585e-05,
+      "f1_teste_otimizado": 0.9888888888888889,
+      "roc_auc_teste_otimizado": 0.9970649895178197,
+      "f1_teste_baseline": 0.9608938547486033,
+      "roc_auc_teste_baseline": 0.9880503144654088,
+      "combinacoes": 14,
+      "ajustes_totais": 71,
+      "tempo_s": 0.4731172400000787,
+      "melhores_params": {
+        "C": 0.1,
+        "penalty": "l2"
+      }
+    },
+    {
+      "modelo": "Random Forest",
+      "acc_treino_baseline": 1.0,
+      "cv_baseline": 0.9624623803009577,
+      "acc_teste_baseline": 0.958041958041958,
+      "gap_baseline": 0.04195804195804198,
+      "acc_treino_otimizado": 1.0,
+      "cv_otimizado": 0.9624623803009577,
+      "cv_otimizado_dp": 0.017232231858513233,
+      "acc_teste_otimizado": 0.958041958041958,
+      "gap_otimizado": 0.04195804195804198,
+      "f1_teste_otimizado": 0.967032967032967,
+      "roc_auc_teste_otimizado": 0.9950733752620545,
+      "f1_teste_baseline": 0.967032967032967,
+      "roc_auc_teste_baseline": 0.9950733752620545,
+      "combinacoes": 48,
+      "ajustes_totais": 241,
+      "tempo_s": 39.00719824999999,
+      "melhores_params": {
+        "max_depth": null,
+        "max_features": "sqrt",
+        "min_samples_leaf": 1,
+        "n_estimators": 100
+      }
+    }
+  ],
+  "grid_vs_random": [
+    {
+      "modelo": "Árvore de Decisão",
+      "metodo": "GridSearchCV",
+      "configuracoes": 320,
+      "cv": 0.9436662106703146,
+      "acc_teste": 0.951048951048951,
+      "tempo_s": 9.38888306900003
+    },
+    {
+      "modelo": "Árvore de Decisão",
+      "metodo": "RandomizedSearchCV",
+      "configuracoes": 20,
+      "cv": 0.9436662106703146,
+      "acc_teste": 0.951048951048951,
+      "tempo_s": 0.5010264430000007
+    },
+    {
+      "modelo": "SVM (RBF)",
+      "metodo": "GridSearchCV",
+      "configuracoes": 36,
+      "cv": 0.9741997264021889,
+      "acc_teste": 0.9790209790209791,
+      "tempo_s": 1.9475136590000375
+    },
+    {
+      "modelo": "SVM (RBF)",
+      "metodo": "RandomizedSearchCV",
+      "configuracoes": 20,
+      "cv": 0.9741997264021889,
+      "acc_teste": 0.951048951048951,
+      "tempo_s": 0.5637082060000012
+    },
+    {
+      "modelo": "Random Forest",
+      "metodo": "GridSearchCV",
+      "configuracoes": 48,
+      "cv": 0.9624623803009577,
+      "acc_teste": 0.958041958041958,
+      "tempo_s": 39.00719824999999
+    },
+    {
+      "modelo": "Random Forest",
+      "metodo": "RandomizedSearchCV",
+      "configuracoes": 20,
+      "cv": 0.9577838577291382,
+      "acc_teste": 0.958041958041958,
+      "tempo_s": 14.51687282699993
+    }
+  ],
+  "curvas_aprendizado": [
+    {
+      "modelo": "Árvore sem ajuste (max_depth=None)",
+      "n_final": 340,
+      "treino_final": 1.0,
+      "validacao_final": 0.92484268125855,
+      "gap_final": 0.07515731874145004
+    },
+    {
+      "modelo": "Árvore otimizada (GridSearchCV)",
+      "n_final": 340,
+      "treino_final": 0.9788235294117648,
+      "validacao_final": 0.9436662106703146,
+      "gap_final": 0.035157318741450116
+    }
+  ],
+  "cv_aninhada": [
+    {
+      "modelo": "Árvore de Decisão",
+      "best_score_nao_aninhado": 0.9402577239559073,
+      "cv_aninhada_media": 0.9332557056357708,
+      "cv_aninhada_dp": 0.02111521319674456,
+      "vies_otimista": 0.007002018320136583
+    },
+    {
+      "modelo": "KNN",
+      "best_score_nao_aninhado": 0.9683744760130415,
+      "cv_aninhada_media": 0.9718987734823784,
+      "cv_aninhada_dp": 0.014011917678875682,
+      "vies_otimista": -0.0035242974693369122
+    },
+    {
+      "modelo": "SVM (RBF)",
+      "best_score_nao_aninhado": 0.9806707033069397,
+      "cv_aninhada_media": 0.9789318428815401,
+      "cv_aninhada_dp": 0.008924363175586342,
+      "vies_otimista": 0.0017388604253996132
+    },
+    {
+      "modelo": "Regressão Logística",
+      "best_score_nao_aninhado": 0.9789318428815401,
+      "cv_aninhada_media": 0.9754385964912281,
+      "cv_aninhada_dp": 0.01873171623163389,
+      "vies_otimista": 0.0034932463903120103
+    },
+    {
+      "modelo": "Random Forest",
+      "best_score_nao_aninhado": 0.9578326346840553,
+      "cv_aninhada_media": 0.9613414066138798,
+      "cv_aninhada_dp": 0.004248157574470418,
+      "vies_otimista": -0.0035087719298244613
+    }
+  ],
+  "tempo_total_s": 381.22953988300003
+}
